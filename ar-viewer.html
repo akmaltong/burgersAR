@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <title>BURGRS AR</title>
+    <script src="https://aframe.io/releases/1.4.0/aframe.min.js"></script>
+    <script src="https://raw.githack.com/AR-js-org/AR.js/master/aframe/build/aframe-ar.js"></script>
+    <script src="https://cdn.jsdelivr.net/gh/donmccurdy/aframe-extras@v6.1.1/dist/aframe-extras.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            margin: 0;
+            overflow: hidden;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        }
+        
+        /* Loading screen */
+        .loading {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: #000;
+            z-index: 1000;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            color: white;
+        }
+        .spinner {
+            width: 50px;
+            height: 50px;
+            border: 4px solid rgba(255,255,255,0.3);
+            border-top: 4px solid #ff6b6b;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-bottom: 20px;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        /* Only exit button */
+        .exit-btn {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 100;
+            width: 50px;
+            height: 50px;
+            background: rgba(255,255,255,0.9);
+            border: none;
+            border-radius: 50%;
+            font-size: 24px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+            transition: all 0.3s ease;
+        }
+        .exit-btn:hover {
+            transform: scale(1.1);
+            background: #ff6b6b;
+        }
+        
+        /* Instructions overlay */
+        .instructions {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            text-align: center;
+            color: white;
+            background: rgba(0,0,0,0.8);
+            padding: 30px;
+            border-radius: 20px;
+            z-index: 50;
+            pointer-events: none;
+        }
+        .instructions.hidden {
+            display: none;
+        }
+        .instructions h3 {
+            color: #feca57;
+            margin-bottom: 10px;
+            font-size: 1.2rem;
+        }
+        .instructions p {
+            font-size: 0.9rem;
+            opacity: 0.9;
+        }
+        
+        /* Burger info when detected */
+        .burger-info {
+            position: fixed;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0,0,0,0.8);
+            color: white;
+            padding: 15px 30px;
+            border-radius: 30px;
+            z-index: 50;
+            text-align: center;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+        .burger-info.visible {
+            opacity: 1;
+        }
+        .burger-info h2 {
+            color: #feca57;
+            font-size: 1.3rem;
+            margin: 0;
+        }
+    </style>
+</head>
+<body>
+    <!-- Loading Screen -->
+    <div class="loading" id="loading">
+        <div class="spinner"></div>
+        <p>Загрузка AR...</p>
+    </div>
+
+    <!-- Exit Button -->
+    <button class="exit-btn" onclick="exitAR()">✕</button>
+
+    <!-- Instructions -->
+    <div class="instructions" id="instructions">
+        <h3>📱 Наведите на Hiro-метку</h3>
+        <p>Найдите QR-метку на столе<br>и наведите на неё камеру</p>
+    </div>
+
+    <!-- Burger Name -->
+    <div class="burger-info" id="burger-info">
+        <h2 id="burger-name">Burger</h2>
+    </div>
+
+    <!-- AR Scene -->
+    <a-scene 
+        embedded 
+        arjs="sourceType: webcam; debugUIEnabled: false; detectionMode: mono_and_matrix; matrixCodeType: 3x3;" 
+        renderer="logarithmicDepthBuffer: true;"
+        vr-mode-ui="enabled: false">
+        
+        <a-assets>
+            <a-asset-item id="burger-model" src="Burger.glb"></a-asset-item>
+            <a-asset-item id="bigburger-model" src="Big%20Burger.glb"></a-asset-item>
+            <a-asset-item id="zinger-model" src="Zinger%20burger.glb"></a-asset-item>
+            <a-asset-item id="hamburger-model" src="Hamburger.glb"></a-asset-item>
+            <a-asset-item id="hamburger2-model" src="Hamburger2.glb"></a-asset-item>
+            <a-asset-item id="burgerlow-model" src="Burger%20low.glb"></a-asset-item>
+        </a-assets>
+
+        <!-- Hiro Marker -->
+        <a-marker preset="hiro" id="hiro-marker">
+            <a-entity 
+                id="burger-entity" 
+                position="0 0 0" 
+                scale="0.5 0.5 0.5"
+                animation="property: rotation; to: 0 360 0; loop: true; dur: 8000; easing: linear">
+            </a-entity>
+        </a-marker>
+
+        <a-entity camera></a-entity>
+    </a-scene>
+
+    <script>
+        const burgerData = {
+            'burger': {
+                name: 'Classic Burger',
+                model: '#burger-model',
+                scale: '0.5 0.5 0.5'
+            },
+            'big-burger': {
+                name: 'Big Burger',
+                model: '#bigburger-model',
+                scale: '0.4 0.4 0.4'
+            },
+            'zinger': {
+                name: 'Zinger Burger',
+                model: '#zinger-model',
+                scale: '0.5 0.5 0.5'
+            },
+            'hamburger': {
+                name: 'Hamburger',
+                model: '#hamburger-model',
+                scale: '0.5 0.5 0.5'
+            },
+            'hamburger2': {
+                name: 'Hamburger 2',
+                model: '#hamburger2-model',
+                scale: '0.5 0.5 0.5'
+            },
+            'burger-low': {
+                name: 'Burger Low',
+                model: '#burgerlow-model',
+                scale: '0.5 0.5 0.5'
+            }
+        };
+
+        function init() {
+            const urlParams = new URLSearchParams(window.location.search);
+            const burgerId = urlParams.get('burger') || 'burger';
+            
+            const data = burgerData[burgerId];
+            if (data) {
+                document.getElementById('burger-name').textContent = data.name;
+                
+                const entity = document.getElementById('burger-entity');
+                entity.setAttribute('gltf-model', data.model);
+                entity.setAttribute('scale', data.scale);
+            }
+
+            // Hide loading after camera starts
+            setTimeout(() => {
+                document.getElementById('loading').style.display = 'none';
+            }, 2000);
+
+            // Marker events
+            const marker = document.getElementById('hiro-marker');
+            marker.addEventListener('markerFound', () => {
+                document.getElementById('instructions').classList.add('hidden');
+                document.getElementById('burger-info').classList.add('visible');
+            });
+            marker.addEventListener('markerLost', () => {
+                document.getElementById('instructions').classList.remove('hidden');
+                document.getElementById('burger-info').classList.remove('visible');
+            });
+        }
+
+        function exitAR() {
+            // Try to close window, if not possible go back
+            if (window.history.length > 1) {
+                window.history.back();
+            } else {
+                window.close();
+            }
+        }
+
+        window.onload = init;
+    </script>
+</body>
+</html>
